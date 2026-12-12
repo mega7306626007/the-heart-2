@@ -20,8 +20,10 @@ for local testing, or your deployed URL in production.
 
 import os
 import re
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import anthropic
@@ -39,7 +41,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+# Created only when the key is set, so the site still loads without it.
+# Without a key, /continue returns an empty line and script.js uses its
+# local fallback for "Write with me".
+_api_key = os.environ.get("ANTHROPIC_API_KEY")
+client = anthropic.Anthropic(api_key=_api_key) if _api_key else None
 
 # Very small, cheap first line of defense before anything hits the model.
 # This is not a substitute for the model's own judgment (the system prompt
@@ -61,6 +67,8 @@ def is_blocked(text: str) -> bool:
     return any(re.search(p, lowered) for p in BLOCKED_PATTERNS)
 
 def call_model(history: list[str]) -> str:
+    if client is None:
+        raise RuntimeError("ANTHROPIC_API_KEY is not set")
     conversation = "\n".join(history[-12:])  # keep the prompt small and cheap
     response = client.messages.create(
         model="claude-sonnet-4-6",
@@ -92,3 +100,26 @@ def continue_poem(req: ContinueRequest) -> ContinueResponse:
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# ---------- the website itself ----------
+# Vercel runs this file for every request, so it also serves the static
+# site (index.html, styles, script, poems.json, recordings in audio/).
+# Only these file types are served; the Python files are not.
+SITE_DIR = Path(__file__).resolve().parent
+SITE_TYPES = {".html", ".css", ".js", ".json", ".svg", ".png", ".jpg", ".jpeg",
+              ".webp", ".ico", ".mp3", ".m4a", ".ogg", ".wav"}
+
+@app.get("/")
+def home():
+    return FileResponse(SITE_DIR / "index.html")
+
+@app.get("/{path:path}")
+def site_file(path: str):
+    target = (SITE_DIR / path).resolve()
+    if (SITE_DIR not in target.parents
+            or any(part.startswith(".") for part in target.relative_to(SITE_DIR).parts)
+            or target.suffix.lower() not in SITE_TYPES
+            or not target.is_file()):
+        raise HTTPException(status_code=404)
+    return FileResponse(target)
