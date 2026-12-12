@@ -1,0 +1,31 @@
+{
+  "_how_to_add": "See ADDING-POEMS.md. Put a blank string \"\" in lines for a stanza break. Add \"audio\": \"audio/<file>.mp3\" once you've recorded it. As soon as one poem here is not marked placeholder, the placeholders stop showing.",
+  "poems": [
+    {
+      "title": "Matatu Psalm",
+      "placeholder": true,
+      "lines": [
+        "The conductor calls the city like a hymn,",
+        "Ngong Road, Rongai, one more inside —",
+        "and I fold myself smaller than my father did,",
+        "who folded smaller than his."
+      ]
+    },
+    {
+      "title": "What the Elders Did Not Say",
+      "placeholder": true,
+      "lines": [
+        "They told us the river remembers everyone who drank from it.",
+        "They did not tell us it also remembers who never came back."
+      ]
+    },
+    {
+      "title": "Screen Light",
+      "placeholder": true,
+      "lines": [
+        "At 1am the laptop is the only fire in the house,",
+        "and I am still, somehow, telling a story by it."
+      ]
+    }
+  ]
+}

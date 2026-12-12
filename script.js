@@ -11,48 +11,102 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 
 /* ---------- POEMS ----------
-   Add your real poems here. Each one renders with its own
-   copyright line automatically. */
-const POEMS = [
-  {
-    title: "Matatu Psalm",
-    lines: [
-      "The conductor calls the city like a hymn,",
-      "Ngong Road, Rongai, one more inside —",
-      "and I fold myself smaller than my father did,",
-      "who folded smaller than his."
-    ]
-  },
-  {
-    title: "What the Elders Did Not Say",
-    lines: [
-      "They told us the river remembers everyone who drank from it.",
-      "They did not tell us it also remembers who never came back."
-    ]
-  },
-  {
-    title: "Screen Light",
-    lines: [
-      "At 1am the laptop is the only fire in the house,",
-      "and I am still, somehow, telling a story by it."
-    ]
-  }
+   Poems live in poems.json (see ADDING-POEMS.md). Each one renders
+   with its own copyright line, a player if it has a recording, and a
+   "Read it to me" button if it doesn't.
+   FALLBACK_POEMS is only used if poems.json can't be loaded (for
+   example when index.html is opened straight from disk). */
+const FALLBACK_POEMS = [
+  { title: "Matatu Psalm", placeholder: true, lines: [
+    "The conductor calls the city like a hymn,",
+    "Ngong Road, Rongai, one more inside —",
+    "and I fold myself smaller than my father did,",
+    "who folded smaller than his."
+  ]},
+  { title: "What the Elders Did Not Say", placeholder: true, lines: [
+    "They told us the river remembers everyone who drank from it.",
+    "They did not tell us it also remembers who never came back."
+  ]},
+  { title: "Screen Light", placeholder: true, lines: [
+    "At 1am the laptop is the only fire in the house,",
+    "and I am still, somehow, telling a story by it."
+  ]}
 ];
+let POEMS = [];
+
+async function loadPoems(){
+  try{
+    const res = await fetch('poems.json', { cache: 'no-cache' });
+    if(!res.ok) throw new Error('poems.json not found');
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data.poems;
+    if(!Array.isArray(list) || !list.length) throw new Error('no poems');
+    return list;
+  } catch(err){
+    return FALLBACK_POEMS;
+  }
+}
+
+function visiblePoems(list){
+  const valid = list.filter(p => p && p.title && Array.isArray(p.lines) && p.lines.length);
+  const own = valid.filter(p => !p.placeholder);
+  // Once there's at least one real poem, the placeholders step aside.
+  return own.length ? own : valid;
+}
+
+function formatWritten(dateStr){
+  const d = new Date(dateStr + 'T00:00:00');
+  if(isNaN(d)) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function safeAudioPath(path){
+  // Only allow files from this site's own audio/ folder.
+  return typeof path === 'string' && /^audio\/[A-Za-z0-9._-]+\.(mp3|m4a|ogg|wav)$/.test(path) ? path : '';
+}
 
 function renderPoems(){
   const grid = document.getElementById('poem-grid');
-  grid.innerHTML = POEMS.map(p => `
+  const year = new Date().getFullYear();
+  grid.innerHTML = POEMS.map((p, i) => {
+    const audio = safeAudioPath(p.audio);
+    const written = p.written ? formatWritten(p.written) : '';
+    const listen = audio
+      ? `<audio class="poem-audio" controls preload="none" src="${escapeHTML(audio)}">Your browser can't play this recording.</audio>`
+      : `<button type="button" class="poem-listen" data-i="${i}">▶ Read it to me</button>`;
+    return `
     <article class="poem-card">
       <h3>${escapeHTML(p.title)}</h3>
-      <pre>${p.lines.map(escapeHTML).join('\n')}</pre>
-      <p class="poem-rights">© ${new Date().getFullYear()} Emmanuel Mwendwa (Mweshimiwa / Mwesh)</p>
-    </article>
-  `).join('');
+      ${written ? `<p class="poem-date">${escapeHTML(written)}</p>` : ''}
+      <pre>${p.lines.map(l => escapeHTML(String(l))).join('\n')}</pre>
+      ${listen}
+      <p class="poem-rights">© ${year} Emmanuel Mwendwa (Mweshimiwa / Mwesh)</p>
+    </article>`;
+  }).join('');
 }
 function escapeHTML(str){
   return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-renderPoems();
+
+// "Read it to me" hands the poem to the Recite section below and starts it.
+document.getElementById('poem-grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.poem-listen');
+  if(!btn) return;
+  const poem = POEMS[parseInt(btn.dataset.i, 10)];
+  if(!poem) return;
+  reciteInput.value = poem.lines.join('\n');
+  document.getElementById('recite').scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('recite-play').click();
+});
+
+// Only one recording plays at a time.
+document.addEventListener('play', (e) => {
+  if(!(e.target instanceof HTMLAudioElement)) return;
+  window.speechSynthesis && window.speechSynthesis.cancel();
+  document.querySelectorAll('audio.poem-audio').forEach(a => { if(a !== e.target) a.pause(); });
+}, true);
+
+loadPoems().then(list => { POEMS = visiblePoems(list); renderPoems(); });
 
 /* ---------- NOTIFY FORM (placeholder — wire to your own list) ---------- */
 document.getElementById('notify-form').addEventListener('submit', (e) => {

@@ -382,3 +382,30 @@ section{padding:3.5rem 1.6rem;}
   font-family:var(--font-code); font-size:0.8rem;
   background:var(--ink); color:var(--parchment); opacity:0.85;
 }
+
+/* ============ POEM CARD: date, recording, read-aloud ============ */
+.poem-date{
+  font-family:var(--font-code);
+  font-size:0.75rem;
+  letter-spacing:0.04em;
+  color:var(--clay);
+  margin:-0.3rem 0 0.8rem;
+}
+.poem-audio{
+  width:100%;
+  height:36px;
+  margin:0 0 0.8rem;
+}
+.poem-listen{
+  font-family:var(--font-code);
+  font-size:0.8rem;
+  background:transparent;
+  color:var(--teal);
+  border:1px solid var(--teal);
+  border-radius:2px;
+  padding:0.4rem 0.8rem;
+  margin:0 0 0.8rem;
+  cursor:pointer;
+  transition:background 0.2s ease, color 0.2s ease;
+}
+.poem-listen:hover{background:var(--teal); color:var(--parchment);}
